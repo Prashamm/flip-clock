@@ -1,400 +1,430 @@
-const elements = {
-  textDisplay: document.querySelector("#textDisplay"),
-  typingInput: document.querySelector("#typingInput"),
-  wpmValue: document.querySelector("#wpmValue"),
-  accuracyValue: document.querySelector("#accuracyValue"),
-  timeValue: document.querySelector("#timeValue"),
-  restartButton: document.querySelector("#restartButton"),
-  customTime: document.querySelector("#customTime"),
-  difficultyButtons: document.querySelectorAll("[data-difficulty]"),
-  timeButtons: document.querySelectorAll("[data-time]"),
-  mistakeList: document.querySelector("#mistakeList"),
-  themeToggle: document.querySelector("#themeToggle"),
-  themeLabel: document.querySelector("#themeLabel"),
-  themeIcon: document.querySelector(".theme-icon"),
-  statusBadge: document.querySelector("#statusBadge"),
-  summaryText: document.querySelector("#summaryText"),
-  wpmChart: document.querySelector("#wpmChart"),
+const app = document.getElementById("app");
+const clockCard = document.getElementById("clockCard");
+const timeDisplay = document.getElementById("timeDisplay");
+const periodLabel = document.getElementById("periodLabel");
+const dateLabel = document.getElementById("dateLabel");
+const taskChip = document.getElementById("taskChip");
+const palettePopover = document.getElementById("palettePopover");
+const clockPopover = document.getElementById("clockPopover");
+const appButton = document.getElementById("appButton");
+const closeTodo = document.getElementById("closeTodo");
+const clearTodos = document.getElementById("clearTodos");
+const formatButton = document.getElementById("formatButton");
+const paletteButton = document.getElementById("paletteButton");
+const clockButton = document.getElementById("clockButton");
+const fullscreenButton = document.getElementById("fullscreenButton");
+const secondsToggle = document.getElementById("secondsToggle");
+const todoForm = document.getElementById("todoForm");
+const todoInput = document.getElementById("todoInput");
+const todoList = document.getElementById("todoList");
+const completedList = document.getElementById("completedList");
+const todoDate = document.getElementById("todoDate");
+const todoCount = document.getElementById("todoCount");
+const completedCount = document.getElementById("completedCount");
+const toast = document.getElementById("toast");
+
+const STORAGE_KEY = "aesthetic-flip-clock-db";
+const defaultState = {
+  theme: "lavender",
+  is24Hour: false,
+  showSeconds: false,
+  days: {},
+  logs: []
 };
 
-const wordBanks = {
-  easy: [
-    "sun", "blue", "walk", "home", "fresh", "light", "river", "happy", "green", "simple",
-    "chair", "dream", "music", "paper", "garden", "quiet", "smile", "window", "morning", "soft"
-  ],
-  medium: [
-    "Typing with steady rhythm helps build confidence and speed over time.",
-    "A focused mind can turn ordinary practice into a smooth daily ritual.",
-    "Clear feedback makes every keystroke useful during a timed challenge.",
-    "Small improvements stack quickly when the session stays calm and precise.",
-    "Modern tools should feel responsive, readable, and easy to trust."
-  ],
-  hard: [
-    "Precision matters: 42 samples, 7 edge-cases, and one stubborn typo can skew results.",
-    "Engineers debug asynchronous timers, nested state, and cross-browser input quirks daily.",
-    "A well-tuned interface balances contrast, latency, accessibility, and measurable feedback.",
-    "Complex phrases like micro-optimization, queue-based updates, and v2.8.14 demand focus.",
-    "When punctuation appears - commas, semicolons; quotes, numbers, and symbols - accuracy shifts."
-  ],
-};
+let state = structuredClone(defaultState);
+let renderedValue = "";
+let timerId = 0;
+let toastId = 0;
 
-const state = {
-  selectedDifficulty: "easy",
-  selectedDuration: 30,
-  timeLeft: 30,
-  totalTyped: 0,
-  correctTyped: 0,
-  mistakes: {},
-  wpmHistory: [],
-  generatedText: "",
-  timerId: null,
-  elapsedSeconds: 0,
-  isRunning: false,
-  isFinished: false,
-};
-
-let wpmChart;
-
-function getRandomItem(items) {
-  return items[Math.floor(Math.random() * items.length)];
+function todayKey() {
+  return new Date().toLocaleDateString("en-CA");
 }
 
-function generateTypingText(difficulty) {
-  if (difficulty === "easy") {
-    return Array.from({ length: 46 }, () => getRandomItem(wordBanks.easy)).join(" ");
+function loadDatabase() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    state = { ...structuredClone(defaultState), ...saved };
+  } catch {
+    state = structuredClone(defaultState);
   }
 
-  const sentenceCount = difficulty === "medium" ? 5 : 6;
-  return Array.from({ length: sentenceCount }, () => getRandomItem(wordBanks[difficulty])).join(" ");
+  ensureToday();
 }
 
-function renderText() {
-  const inputValue = elements.typingInput.value;
-  const characters = state.generatedText.split("");
+function saveDatabase() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
 
-  elements.textDisplay.innerHTML = characters
-    .map((character, index) => {
-      let className = "";
+function ensureToday() {
+  const key = todayKey();
+  if (!state.days[key]) {
+    state.days[key] = { active: [], completed: [] };
+    state.logs.push({ type: "daily-reset", date: key, at: new Date().toISOString() });
+    saveDatabase();
+  }
+}
 
-      if (index < inputValue.length) {
-        className = inputValue[index] === character ? "correct" : "incorrect";
-      } else if (index === inputValue.length && !state.isFinished) {
-        className = "current";
+function two(value) {
+  return String(Math.floor(value)).padStart(2, "0");
+}
+
+function clockGroups() {
+  const now = new Date();
+  let hours = now.getHours();
+  periodLabel.textContent = hours >= 12 ? "PM" : "AM";
+
+  if (!state.is24Hour) {
+    hours = hours % 12 || 12;
+  } else {
+    periodLabel.textContent = "";
+  }
+
+  const groups = [two(hours), two(now.getMinutes())];
+  if (state.showSeconds) groups.push(two(now.getSeconds()));
+  return groups;
+}
+
+function buildClock(groups) {
+  timeDisplay.innerHTML = "";
+
+  groups.forEach((group, groupIndex) => {
+    const block = document.createElement("section");
+    block.className = groupIndex === 2 ? "time-block second-block" : "time-block";
+    block.dataset.value = group;
+
+    const value = document.createElement("span");
+    value.className = "block-value";
+    value.textContent = group;
+    block.appendChild(value);
+
+    if (groupIndex === 0) block.appendChild(periodLabel);
+    timeDisplay.appendChild(block);
+  });
+
+  clockCard.classList.toggle("has-seconds", groups.length === 3);
+}
+
+function updateClock() {
+  ensureToday();
+  const groups = clockGroups();
+  const nextValue = groups.join(":");
+
+  if (renderedValue.split(":").length !== groups.length) {
+    buildClock(groups);
+  } else {
+    timeDisplay.querySelectorAll(".time-block").forEach((block, index) => {
+      const next = groups[index];
+      if (block.dataset.value !== next) {
+        block.dataset.value = next;
+        block.querySelector(".block-value").textContent = next;
+        block.classList.remove("tick");
+        requestAnimationFrame(() => block.classList.add("tick"));
       }
-
-      const safeCharacter = character === " " ? "&nbsp;" : escapeHtml(character);
-      return `<span class="${className}">${safeCharacter}</span>`;
-    })
-    .join("");
-}
-
-function escapeHtml(value) {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
-}
-
-function calculateWpm() {
-  const elapsedMinutes = Math.max(state.elapsedSeconds, 1) / 60;
-  return Math.round((state.totalTyped / 5) / elapsedMinutes);
-}
-
-function calculateAccuracy() {
-  if (state.totalTyped === 0) {
-    return 100;
-  }
-
-  return Math.round((state.correctTyped / state.totalTyped) * 100);
-}
-
-function updateMetrics() {
-  elements.wpmValue.textContent = calculateWpm();
-  elements.accuracyValue.textContent = `${calculateAccuracy()}%`;
-  elements.timeValue.textContent = `${state.timeLeft}s`;
-}
-
-function updateTypingStats() {
-  const inputValue = elements.typingInput.value;
-  const previousMistakes = {};
-
-  state.totalTyped = inputValue.length;
-  state.correctTyped = 0;
-  state.mistakes = previousMistakes;
-
-  for (let index = 0; index < inputValue.length; index += 1) {
-    const typedCharacter = inputValue[index];
-    const expectedCharacter = state.generatedText[index];
-
-    if (typedCharacter === expectedCharacter) {
-      state.correctTyped += 1;
-    } else {
-      const key = expectedCharacter === " " ? "space" : expectedCharacter;
-      state.mistakes[key] = (state.mistakes[key] || 0) + 1;
-    }
-  }
-}
-
-function startTimer() {
-  if (state.isRunning || state.isFinished) {
-    return;
-  }
-
-  state.isRunning = true;
-  setStatus("running");
-
-  state.timerId = setInterval(() => {
-    state.elapsedSeconds += 1;
-    state.timeLeft -= 1;
-    recordWpmPoint();
-    updateMetrics();
-    updateChart();
-
-    if (state.timeLeft <= 0) {
-      endTest();
-    }
-  }, 1000);
-}
-
-function recordWpmPoint() {
-  state.wpmHistory.push({
-    second: state.elapsedSeconds,
-    wpm: calculateWpm(),
-  });
-}
-
-function endTest() {
-  clearInterval(state.timerId);
-  state.timerId = null;
-  state.isRunning = false;
-  state.isFinished = true;
-  state.timeLeft = 0;
-  elements.typingInput.disabled = true;
-  renderText();
-  updateMetrics();
-  updateMistakeList();
-  setStatus("finished");
-  elements.summaryText.textContent = `Finished at ${calculateWpm()} WPM with ${calculateAccuracy()}% accuracy across ${state.totalTyped} characters.`;
-}
-
-function resetTest() {
-  clearInterval(state.timerId);
-  state.generatedText = generateTypingText(state.selectedDifficulty);
-  state.timeLeft = state.selectedDuration;
-  state.totalTyped = 0;
-  state.correctTyped = 0;
-  state.mistakes = {};
-  state.wpmHistory = [];
-  state.elapsedSeconds = 0;
-  state.timerId = null;
-  state.isRunning = false;
-  state.isFinished = false;
-
-  elements.typingInput.value = "";
-  elements.typingInput.disabled = false;
-  elements.typingInput.placeholder = "Start typing to begin...";
-  elements.summaryText.textContent = "Press any key in the input to start. Use Esc or Tab to restart.";
-
-  renderText();
-  updateMetrics();
-  updateMistakeList();
-  setStatus("ready");
-  updateChart();
-  elements.typingInput.focus();
-}
-
-function updateMistakeList() {
-  const mistakes = Object.entries(state.mistakes)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 6);
-
-  if (mistakes.length === 0) {
-    elements.mistakeList.innerHTML = '<p class="empty-state">Mistakes will appear here as you type.</p>';
-    return;
-  }
-
-  const highestCount = mistakes[0][1];
-  elements.mistakeList.innerHTML = mistakes
-    .map(([character, count]) => {
-      const width = Math.max(10, Math.round((count / highestCount) * 100));
-      return `
-        <div class="mistake-item">
-          <span class="mistake-key">${escapeHtml(character)}</span>
-          <span class="mistake-bar"><span style="width: ${width}%"></span></span>
-          <span class="mistake-count">${count}</span>
-        </div>
-      `;
-    })
-    .join("");
-}
-
-function setStatus(status) {
-  const labels = {
-    ready: "Ready",
-    running: "Live",
-    finished: "Done",
-  };
-
-  elements.statusBadge.className = `status-badge ${status === "ready" ? "" : status}`;
-  elements.statusBadge.textContent = labels[status];
-}
-
-function initializeChart() {
-  const chartContext = elements.wpmChart.getContext("2d");
-
-  wpmChart = new Chart(chartContext, {
-    type: "line",
-    data: {
-      labels: [],
-      datasets: [{
-        label: "WPM",
-        data: [],
-        borderColor: "#2563eb",
-        backgroundColor: "rgba(37, 99, 235, 0.12)",
-        borderWidth: 3,
-        pointRadius: 0,
-        pointHoverRadius: 4,
-        tension: 0.38,
-        fill: true,
-      }],
-    },
-    options: {
-      responsive: true,
-      maintainAspectRatio: false,
-      animation: false,
-      plugins: {
-        legend: {
-          display: false,
-        },
-        tooltip: {
-          displayColors: false,
-        },
-      },
-      scales: {
-        x: {
-          grid: {
-            display: false,
-          },
-          ticks: {
-            color: "#7b8496",
-            maxTicksLimit: 6,
-          },
-        },
-        y: {
-          beginAtZero: true,
-          grid: {
-            color: "rgba(123, 132, 150, 0.18)",
-          },
-          ticks: {
-            color: "#7b8496",
-            precision: 0,
-          },
-        },
-      },
-    },
-  });
-}
-
-function updateChart() {
-  wpmChart.data.labels = state.wpmHistory.map((point) => `${point.second}s`);
-  wpmChart.data.datasets[0].data = state.wpmHistory.map((point) => point.wpm);
-  wpmChart.data.datasets[0].borderColor = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
-  wpmChart.update();
-}
-
-function setDifficulty(difficulty) {
-  state.selectedDifficulty = difficulty;
-  elements.difficultyButtons.forEach((button) => {
-    button.classList.toggle("active", button.dataset.difficulty === difficulty);
-  });
-  resetTest();
-}
-
-function setDuration(duration) {
-  const safeDuration = Math.min(Math.max(Number(duration) || 30, 10), 300);
-  state.selectedDuration = safeDuration;
-  state.timeLeft = safeDuration;
-
-  elements.timeButtons.forEach((button) => {
-    button.classList.toggle("active", Number(button.dataset.time) === safeDuration);
-  });
-
-  if (![30, 60].includes(safeDuration)) {
-    elements.customTime.value = safeDuration;
-  }
-
-  resetTest();
-}
-
-function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme;
-  localStorage.setItem("typing-test-theme", theme);
-
-  const isDark = theme === "dark";
-  elements.themeLabel.textContent = isDark ? "Light" : "Dark";
-  elements.themeIcon.textContent = isDark ? "L" : "D";
-  document.querySelector('meta[name="theme-color"]').setAttribute("content", isDark ? "#10131a" : "#f6f7fb");
-
-  if (wpmChart) {
-    updateChart();
-  }
-}
-
-function bindEvents() {
-  elements.typingInput.addEventListener("input", () => {
-    if (state.isFinished) {
-      return;
-    }
-
-    startTimer();
-    updateTypingStats();
-    renderText();
-    updateMetrics();
-    updateMistakeList();
-
-    if (elements.typingInput.value.length >= state.generatedText.length) {
-      endTest();
-    }
-  });
-
-  elements.restartButton.addEventListener("click", resetTest);
-
-  elements.difficultyButtons.forEach((button) => {
-    button.addEventListener("click", () => setDifficulty(button.dataset.difficulty));
-  });
-
-  elements.timeButtons.forEach((button) => {
-    button.addEventListener("click", () => {
-      elements.customTime.value = "";
-      setDuration(Number(button.dataset.time));
     });
-  });
+  }
 
-  elements.customTime.addEventListener("change", () => {
-    setDuration(elements.customTime.value);
+  renderedValue = nextValue;
+  dateLabel.textContent = new Date().toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "long",
+    day: "numeric"
   });
+  updateTaskChip();
+  scheduleTick();
+}
 
-  elements.themeToggle.addEventListener("click", () => {
-    const nextTheme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    applyTheme(nextTheme);
+function scheduleTick() {
+  window.clearTimeout(timerId);
+  timerId = window.setTimeout(updateClock, 1000 - (Date.now() % 1000) + 18);
+}
+
+function currentDay() {
+  ensureToday();
+  return state.days[todayKey()];
+}
+
+function updateTaskChip() {
+  const remaining = currentDay().active.length;
+  taskChip.textContent = remaining === 1 ? "1 task left" : `${remaining} tasks left`;
+}
+
+function renderTodos() {
+  const day = currentDay();
+  todoDate.textContent = new Date().toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "short",
+    day: "numeric"
   });
+  todoCount.textContent = `${day.active.length} left`;
+  completedCount.textContent = String(day.completed.length);
+  updateTaskChip();
 
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" || event.key === "Tab") {
-      event.preventDefault();
-      resetTest();
+  todoList.innerHTML = "";
+  completedList.innerHTML = day.completed.length ? "" : '<li class="empty">Nothing completed yet.</li>';
+
+  day.active.forEach((todo) => todoList.appendChild(todoElement(todo, false)));
+  day.completed.forEach((todo) => completedList.appendChild(todoElement(todo, true)));
+}
+
+function todoElement(todo, completed) {
+  const item = document.createElement("li");
+  item.className = "todo-item";
+  item.innerHTML = `
+    <button class="check-button" type="button" aria-label="${completed ? "Move back to active" : "Mark complete"}">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 12.5 9.2 17 19 7"></path>
+      </svg>
+    </button>
+    <span>${escapeHtml(todo.text)}</span>
+    <button class="delete-button" type="button" aria-label="Delete">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 6h16"></path>
+        <path d="M9 6V4h6v2"></path>
+        <path d="m7 6 .8 14h8.4L17 6"></path>
+        <path d="M10.5 10.5v5.8"></path>
+        <path d="M13.5 10.5v5.8"></path>
+      </svg>
+    </button>
+  `;
+
+  item.querySelector(".check-button").addEventListener("click", () => {
+    completed ? restoreTodo(todo.id) : completeTodo(todo.id);
+  });
+  item.querySelector(".delete-button").addEventListener("click", () => deleteTodo(todo.id, completed));
+  return item;
+}
+
+function escapeHtml(text) {
+  return text.replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
+}
+
+function addTodo(text) {
+  const clean = text.trim();
+  if (!clean) return;
+
+  const day = currentDay();
+  const todo = { id: crypto.randomUUID(), text: clean, createdAt: new Date().toISOString() };
+  day.active.unshift(todo);
+  state.logs.push({ type: "add", date: todayKey(), text: clean, at: todo.createdAt });
+  saveDatabase();
+  renderTodos();
+}
+
+function completeTodo(id) {
+  const day = currentDay();
+  const index = day.active.findIndex((todo) => todo.id === id);
+  if (index < 0) return;
+
+  const [todo] = day.active.splice(index, 1);
+  todo.completedAt = new Date().toISOString();
+  day.completed.unshift(todo);
+  state.logs.push({ type: "complete", date: todayKey(), text: todo.text, at: todo.completedAt });
+  saveDatabase();
+  renderTodos();
+}
+
+function restoreTodo(id) {
+  const day = currentDay();
+  const index = day.completed.findIndex((todo) => todo.id === id);
+  if (index < 0) return;
+
+  const [todo] = day.completed.splice(index, 1);
+  delete todo.completedAt;
+  day.active.unshift(todo);
+  state.logs.push({ type: "restore", date: todayKey(), text: todo.text, at: new Date().toISOString() });
+  saveDatabase();
+  renderTodos();
+}
+
+function deleteTodo(id, completed) {
+  const day = currentDay();
+  const list = completed ? day.completed : day.active;
+  const index = list.findIndex((todo) => todo.id === id);
+  if (index < 0) return;
+
+  const [todo] = list.splice(index, 1);
+  state.logs.push({ type: "delete", date: todayKey(), text: todo.text, at: new Date().toISOString() });
+  saveDatabase();
+  renderTodos();
+}
+
+function deleteAllTodos() {
+  const day = currentDay();
+  const deletedCount = day.active.length + day.completed.length;
+  if (!deletedCount) {
+    focusTodoInput();
+    return;
+  }
+
+  day.active = [];
+  day.completed = [];
+  state.logs.push({ type: "delete-all", date: todayKey(), count: deletedCount, at: new Date().toISOString() });
+  saveDatabase();
+  renderTodos();
+  showToast("Deleted all today's tasks");
+  focusTodoInput();
+}
+
+function syncUi() {
+  app.dataset.theme = state.theme;
+  formatButton.textContent = state.is24Hour ? "12h" : "24h";
+  secondsToggle.checked = state.showSeconds;
+
+  document.querySelectorAll(".swatch").forEach((swatch) => {
+    swatch.classList.toggle("active", swatch.dataset.theme === state.theme);
+  });
+}
+
+function togglePopover(popover) {
+  const isOpen = popover.classList.contains("open");
+  palettePopover.classList.remove("open");
+  clockPopover.classList.remove("open");
+  if (!isOpen) popover.classList.add("open");
+}
+
+function showToast(message) {
+  toast.textContent = message;
+  toast.classList.add("show");
+  window.clearTimeout(toastId);
+  toastId = window.setTimeout(() => toast.classList.remove("show"), 2200);
+}
+
+function focusTodoInput() {
+  requestAnimationFrame(() => {
+    todoInput.focus();
+    todoInput.select();
+  });
+}
+
+function pressClock() {
+  clockCard.classList.remove("press");
+  requestAnimationFrame(() => clockCard.classList.add("press"));
+}
+
+async function toggleFullscreen() {
+  try {
+    if (!document.fullscreenElement) {
+      await document.documentElement.requestFullscreen();
+      app.classList.add("fullscreen-active");
+    } else {
+      await document.exitFullscreen();
+      app.classList.remove("fullscreen-active");
     }
+  } catch {
+    app.classList.toggle("fullscreen-active");
+    showToast("Browser blocked real fullscreen, using clean view");
+  }
+}
+
+async function exitFullscreenView() {
+  if (!document.fullscreenElement && !app.classList.contains("fullscreen-active")) return;
+
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+    }
+  } finally {
+    app.classList.remove("fullscreen-active");
+  }
+}
+
+function isTypingTarget(target) {
+  return target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement || target?.isContentEditable;
+}
+
+appButton.addEventListener("click", () => {
+  app.classList.add("todo-open");
+  palettePopover.classList.remove("open");
+  clockPopover.classList.remove("open");
+  focusTodoInput();
+});
+
+closeTodo.addEventListener("click", () => {
+  app.classList.remove("todo-open");
+});
+
+clearTodos.addEventListener("click", deleteAllTodos);
+paletteButton.addEventListener("click", () => togglePopover(palettePopover));
+clockButton.addEventListener("click", () => togglePopover(clockPopover));
+
+formatButton.addEventListener("click", () => {
+  state.is24Hour = !state.is24Hour;
+  renderedValue = "";
+  saveDatabase();
+  syncUi();
+  updateClock();
+});
+
+secondsToggle.addEventListener("change", () => {
+  state.showSeconds = secondsToggle.checked;
+  renderedValue = "";
+  saveDatabase();
+  syncUi();
+  updateClock();
+});
+
+document.querySelectorAll(".swatch").forEach((button) => {
+  button.addEventListener("click", () => {
+    state.theme = button.dataset.theme;
+    saveDatabase();
+    syncUi();
   });
-}
+});
 
-function initializeApp() {
-  const savedTheme = localStorage.getItem("typing-test-theme") || "light";
-  applyTheme(savedTheme);
-  initializeChart();
-  bindEvents();
-  resetTest();
-}
+todoForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const value = todoInput.value;
+  todoInput.value = "";
+  addTodo(value);
+  focusTodoInput();
+});
 
-initializeApp();
+fullscreenButton.addEventListener("click", toggleFullscreen);
+clockCard.addEventListener("click", pressClock);
+
+document.addEventListener("dblclick", (event) => {
+  if (event.button !== 0) return;
+  const target = event.target;
+  if (target instanceof Element && target.closest("button, input, summary, .todo-panel, .popover")) return;
+
+  if (document.fullscreenElement || app.classList.contains("fullscreen-active")) {
+    exitFullscreenView();
+  } else {
+    toggleFullscreen();
+  }
+});
+
+document.addEventListener("fullscreenchange", () => {
+  app.classList.toggle("fullscreen-active", Boolean(document.fullscreenElement));
+});
+
+document.addEventListener("keydown", (event) => {
+  const key = event.key.toLowerCase();
+
+  if (key === "escape") {
+    palettePopover.classList.remove("open");
+    clockPopover.classList.remove("open");
+    app.classList.remove("todo-open");
+  }
+
+  if (key === "f" && !isTypingTarget(event.target)) {
+    event.preventDefault();
+    if (document.fullscreenElement || app.classList.contains("fullscreen-active")) {
+      exitFullscreenView();
+    } else {
+      toggleFullscreen();
+    }
+  }
+});
+
+loadDatabase();
+syncUi();
+renderTodos();
+updateClock();
