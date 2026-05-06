@@ -1,6 +1,6 @@
-# Flip Clock
+# PulseType
 
-A polished browser-based flip clock with themes, 12/24-hour time, optional seconds, fullscreen mode, and a built-in to-do list.
+A polished browser-based typing speed test with difficulty levels, custom durations, live WPM tracking, accuracy scoring, mistake insights, and light/dark themes.
 
 ## Run
 
@@ -10,4 +10,4 @@ Open `index.html` in a browser.
 
 - `index.html` - app structure
 - `style.css` - visual design and responsive layout
-- `script.js` - clock, theme, fullscreen, and to-do behavior
+- `script.js` - typing test logic, metrics, chart updates, and theme behavior
