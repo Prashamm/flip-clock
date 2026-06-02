@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffe3d3">
+  <title>Aesthetic Clock</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="app" id="app">
+    <section class="clock-stage" aria-label="Aesthetic clock">
+      <div class="screen-info" aria-label="Today summary">
+        <p class="date-label" id="dateLabel">Today</p>
+        <p class="task-chip" id="taskChip">0 tasks left</p>
+      </div>
+
+      <section class="clock-card" id="clockCard" aria-live="polite">
+        <span class="period" id="periodLabel">PM</span>
+        <div class="time-display" id="timeDisplay"></div>
+      </section>
+
+      <section class="popover palette-popover" id="palettePopover" aria-label="Theme colors">
+        <button class="swatch black" data-theme="ink" type="button" aria-label="Ink theme"></button>
+        <button class="swatch white" data-theme="lavender" type="button" aria-label="Lavender theme"></button>
+        <button class="swatch green" data-theme="lime" type="button" aria-label="Lime theme"></button>
+        <button class="swatch blush" data-theme="blush" type="button" aria-label="Blush theme"></button>
+        <button class="swatch blue" data-theme="aqua" type="button" aria-label="Aqua theme"></button>
+        <button class="swatch cream" data-theme="cream" type="button" aria-label="Cream theme"></button>
+        <button class="swatch peach" data-theme="peach" type="button" aria-label="Peach theme"></button>
+        <button class="swatch purple" data-theme="violet" type="button" aria-label="Violet theme"></button>
+        <button class="swatch yellow" data-theme="butter" type="button" aria-label="Butter theme"></button>
+        <button class="swatch mint" data-theme="mint" type="button" aria-label="Mint theme"></button>
+        <button class="swatch rose" data-theme="rose" type="button" aria-label="Rose theme"></button>
+        <button class="swatch sky" data-theme="sky" type="button" aria-label="Sky theme"></button>
+        <button class="swatch mango" data-theme="mango" type="button" aria-label="Mango theme"></button>
+        <button class="swatch berry" data-theme="berry" type="button" aria-label="Berry theme"></button>
+        <button class="swatch graphite" data-theme="graphite" type="button" aria-label="Graphite theme"></button>
+      </section>
+
+      <section class="popover clock-popover" id="clockPopover" aria-label="Clock settings">
+        <label class="toggle-line">
+          <span class="switch">
+            <input id="secondsToggle" type="checkbox">
+            <span></span>
+          </span>
+          Second
+        </label>
+      </section>
+
+      <nav class="dock" aria-label="Main controls">
+        <button class="go-button" id="appButton" type="button">
+          <span>To-do list</span>
+          <span class="go-arrow" aria-hidden="true">-></span>
+        </button>
+        <button class="dock-button text-button" id="formatButton" type="button" aria-label="Toggle 24 hour time">24h</button>
+        <button class="dock-button icon-button palette-button" id="paletteButton" type="button" aria-label="Theme colors">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3a9 9 0 0 0 0 18h1.2a1.9 1.9 0 0 0 1.5-3.1 1.9 1.9 0 0 1 1.5-3.1H18a3 3 0 0 0 3-3C21 6.9 17 3 12 3Z"></path>
+            <circle cx="7.7" cy="11" r="1.1"></circle>
+            <circle cx="9.6" cy="7.7" r="1.1"></circle>
+            <circle cx="14" cy="7.4" r="1.1"></circle>
+            <circle cx="16.7" cy="10.6" r="1.1"></circle>
+          </svg>
+        </button>
+        <button class="dock-button icon-button clock-button" id="clockButton" type="button" aria-label="Clock settings">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 3 3.8 5.7"></path>
+            <path d="m17 3 3.2 2.7"></path>
+            <circle cx="12" cy="13" r="7.2"></circle>
+            <path d="M12 9.4V13l2.7 1.8"></path>
+            <path d="M8.5 21 7.4 22.5"></path>
+            <path d="m15.5 21 1.1 1.5"></path>
+          </svg>
+        </button>
+        <button class="dock-button icon-button fullscreen-button" id="fullscreenButton" type="button" aria-label="Fullscreen">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8.2 4H4v4.2"></path>
+            <path d="M15.8 4H20v4.2"></path>
+            <path d="M20 15.8V20h-4.2"></path>
+            <path d="M4 15.8V20h4.2"></path>
+          </svg>
+        </button>
+      </nav>
+    </section>
+
+    <aside class="todo-panel" id="todoPanel" aria-label="Daily todo list">
+      <header class="todo-header">
+        <div>
+          <p id="selectedDayLabel">Today</p>
+          <h1>Daily memory</h1>
+        </div>
+        <div class="todo-header-actions">
+          <button class="clear-button carry-button" id="carryTodos" type="button">Carry over</button>
+          <button class="clear-button" id="clearTodos" type="button">Delete tasks</button>
+          <button class="close-button" id="closeTodo" type="button" aria-label="Close todo panel">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12"></path>
+              <path d="M18 6 6 18"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <section class="day-tools" aria-label="Choose saved day">
+        <button class="day-nav" id="prevDay" type="button" aria-label="Previous day">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m15 6-6 6 6 6"></path>
+          </svg>
+        </button>
+        <button class="day-nav calendar-toggle" id="calendarButton" type="button" aria-label="Open calendar" aria-expanded="false" aria-controls="calendarPopover">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M7 3v3"></path>
+            <path d="M17 3v3"></path>
+            <path d="M4.5 8.5h15"></path>
+            <rect x="4.5" y="5" width="15" height="15" rx="2.2"></rect>
+          </svg>
+        </button>
+        <button class="day-nav" id="nextDay" type="button" aria-label="Next day">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="m9 6 6 6-6 6"></path>
+          </svg>
+        </button>
+        <button class="jump-button" id="todayButton" type="button">Today</button>
+        <button class="jump-button" id="yesterdayButton" type="button">Yesterday</button>
+      </section>
+
+      <section class="calendar-popover" id="calendarPopover" aria-label="Task calendar">
+        <div class="calendar-header">
+          <button class="date-menu-nav" id="prevCalendarMonth" type="button" aria-label="Previous month">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m15 6-6 6 6 6"></path>
+            </svg>
+          </button>
+          <div>
+            <strong id="calendarTitle">May 2026</strong>
+            <span id="calendarSummary">0 saved days</span>
+          </div>
+          <button class="date-menu-nav" id="nextCalendarMonth" type="button" aria-label="Next month">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m9 6 6 6-6 6"></path>
+            </svg>
+          </button>
+        </div>
+        <div class="calendar-weekdays" aria-hidden="true">
+          <span>Sun</span>
+          <span>Mon</span>
+          <span>Tue</span>
+          <span>Wed</span>
+          <span>Thu</span>
+          <span>Fri</span>
+          <span>Sat</span>
+        </div>
+        <div class="calendar-grid" id="calendarGrid"></div>
+      </section>
+
+      <div class="todo-grid">
+        <section class="todo-main" aria-label="Tasks for selected day">
+          <form class="todo-form" id="todoForm">
+            <input id="todoInput" type="text" maxlength="80" autocomplete="off" aria-label="New todo item">
+            <button type="submit">Add</button>
+          </form>
+
+          <div class="todo-meta">
+            <span id="todoDate">Today</span>
+            <span id="todoCount">0 left</span>
+          </div>
+
+          <ul class="todo-list" id="todoList"></ul>
+
+          <details class="completed-box" id="completedBox">
+            <summary>
+              <span>Completed</span>
+              <span id="completedCount">0</span>
+            </summary>
+            <ul class="todo-list completed-list" id="completedList"></ul>
+          </details>
+        </section>
+
+        <section class="memory-panel" aria-label="Saved task progress">
+          <div class="progress-card">
+            <div>
+              <p>Progress</p>
+              <strong id="progressPercent">0%</strong>
+            </div>
+            <div class="progress-track" aria-hidden="true">
+              <span id="progressFill"></span>
+            </div>
+            <span id="progressText">No tasks yet</span>
+          </div>
+
+          <div class="memory-stats">
+            <span id="memoryStats">0 saved days</span>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
